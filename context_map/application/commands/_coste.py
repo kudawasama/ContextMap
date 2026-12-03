@@ -16,9 +16,13 @@ Tres decisiones:
    hace nada y la bitácora deja constancia del intento sin castigar al agente que
    se detuvo — se detuvo, que es justo lo que se le pedía.
 3. **Solo las tareas caras de verdad.** ``ingest`` (documentos) y ``enrich``
-   (una llamada al modelo por unidad) anuncian. ``scan``, ``build`` y ``refresh``
-   son recorridos locales que se miden solos en la bitácora; exigirles bandera
-   habría convertido la puerta en ruido en el flujo normal de verificación.
+   (una llamada al modelo por unidad) anuncian aquí, con archivos y mediana de
+   tiempo. ``adapt`` tiene su propio anuncio en ``commands/adapt.py``: su costo no
+   son segundos, son archivos del usuario (``AGENTS.md``, ``CLAUDE.md``,
+   ``.hermes/``), y lo mide con un ``dry_run`` real del adaptador. ``scan``,
+   ``build`` y ``refresh`` son recorridos locales que se miden solos en la
+   bitácora; exigirles bandera habría convertido la puerta en ruido en el flujo
+   normal de verificación.
 """
 
 from __future__ import annotations

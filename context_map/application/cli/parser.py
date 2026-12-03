@@ -307,7 +307,7 @@ def create_parser() -> argparse.ArgumentParser:
     s_adapt.add_argument("--quiet", action="store_true", help="Sin salida (para hooks/arranque)")
     s_adapt.add_argument(
         "--confirmar", action="store_true",
-        help="El dueño autorizó reescribir AGENTS.md/CLAUDE.md (REG-EJE-004); sin esto queda en la bitácora como no autorizado",
+        help="El dueño autorizó reescribir AGENTS.md/CLAUDE.md (REG-EJE-004). Sin esto adapt anuncia qué tocaría y se detiene con código 2; `--revisar` no lo necesita",
     )
 
     s_secret = sub.add_parser(

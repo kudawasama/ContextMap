@@ -425,7 +425,12 @@ def test_cmd_adapt_overwrite_flag_funciona() -> None:
         with open(agents_path, "w", encoding="utf-8") as f:
             f.write("# Reglas manuales SOLO")
 
-        args = Namespace(target=temp_dir, project="DemoProj", overwrite=True, merge=False)
+        # `confirmar=True` porque `adapt` sin `--revisar` es una puerta desde
+        # REG-LIM-004: sin permiso se detiene con código 2 (ver test_adapt.py).
+        args = Namespace(
+            target=temp_dir, project="DemoProj", overwrite=True, merge=False,
+            confirmar=True, revisar=False, quiet=False,
+        )
         cmd_adapt(args)
 
         with open(agents_path, encoding="utf-8") as f:

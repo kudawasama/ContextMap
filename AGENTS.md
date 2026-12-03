@@ -87,7 +87,10 @@ son independientes y **nunca** se cruzan.
 # 5. ¿Qué queda pendiente? (cruce de las cuatro fuentes)
 .venv/Scripts/python.exe -m context_map.cli pendientes .
 
-# 6. Tareas caras: `ingest` y `enrich` se anuncian y exigen --confirmar (REG-LIM-004)
+# 6. Tareas caras: `ingest`, `enrich` y `adapt` se anuncian y exigen --confirmar
+#    (REG-LIM-004, REG-EJE-004). `adapt` enumera los archivos del usuario que
+#    reescribiría y se detiene con código 2; `adapt --revisar` no pide permiso
+#    porque solo mantiene lo que generó ContextMap
 
 # 7. Traza de lecturas de código (REG-INI-006)
 .venv/Scripts/python.exe -m context_map.cli hook lectura . --instalar

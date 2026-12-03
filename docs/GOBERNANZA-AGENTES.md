@@ -601,3 +601,24 @@ La otra mitad del aviso era un falso positivo: los dos `adapt` eran
 motor los aceptaba con exit 0 mientras el chequeo los reprobaba. La excepción se
 mide por **flags** (`MODOS_INOCUOS_ADAPT`), no por nombre de comando: un `adapt`
 con `--overwrite` o `--merge` sigue pidiendo permiso.
+
+### 13.6 `adapt` reescribe archivos del usuario, así que ahora se detiene
+
+La norma (REG-EJE-004) decía «no ejecutar `ctxmap adapt` sin confirmación» y el
+motor no la impedía: solo la anotaba en la bitácora. Una regla que se cumple por
+obediencia es una sugerencia.
+
+Ahora `adapt` mide antes de pedir permiso, con un `dry_run` **real** del adaptador
+(no escribe ni un byte) y distingue lo que se crearía, lo que se sobrescribiría,
+lo que fusionaría y lo que se respeta por ser del usuario:
+
+```
+[coste] Tarea cara: adapt · modo respect · 6 archivo(s) de reglas (REG-EJE-004, REG-SAL-003)
+   · AGENTS.md (se crearía)
+   · .hermes/config.yaml (se crearía)
+[coste] Falta `--confirmar`: no se ejecuta (código 2, REG-LIM-004).
+```
+
+Sin `--confirmar` termina con código 2 y no toca nada. `adapt --revisar` queda
+libre: solo mantiene los archivos que generó ContextMap (idempotente, respeta lo
+editado a mano, no toca `AGENTS.md` ni `.hermes/`), y es lo que usan los hooks.

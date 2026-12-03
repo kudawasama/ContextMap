@@ -8,6 +8,13 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 ## [Unreleased]
 
 ### Añadido
+- **`adapt` es una puerta, no una sugerencia.** La norma ya pedía confirmación
+  para reescribir `AGENTS.md`/`CLAUDE.md`, pero el motor solo lo anotaba en la
+  bitácora: la regla se cumplía por obediencia. Ahora `adapt` mide lo que tocaría
+  con un `dry_run` real del adaptador —enumerando lo que se crearía, se
+  sobrescribiría, se fusionaría y lo que se respeta por ser del usuario—, lo
+  anuncia y **se detiene con código 2** si falta `--confirmar`. `adapt --revisar`
+  queda libre: solo mantiene lo generado y es el modo de los hooks.
 
 ### Corregido
 - **El aviso de permisos caduca, y su excepción es el modo.** `permisos_explicitos`

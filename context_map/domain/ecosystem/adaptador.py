@@ -172,6 +172,7 @@ def _escribir_regla(
     ruta_rel: str,
     contenido: str,
     forzar: bool = False,
+    dry_run: bool = False,
 ) -> None:
     """Escribe una regla según el modo elegido (respect/merge/overwrite).
 
@@ -182,20 +183,32 @@ def _escribir_regla(
         ruta_rel (str): Ruta relativa del archivo de reglas.
         contenido (str): Contenido completo a escribir.
         forzar (bool): Si True, sobrescribe aunque el modo sea 'respect'.
+        dry_run (bool): Si True, no escribe nada: solo anota lo que haría. Es lo
+            que permite anunciar el costo antes de pedir ``--confirmar``
+            (REG-LIM-004) sin tocar ni un archivo.
     """
     ruta = os.path.join(target_dir, ruta_rel)
     if not os.path.exists(ruta):
+        if dry_run:
+            generados.append(f"{ruta_rel} (se crearía)")
+            return
         _volcar_archivo(ruta, contenido)
         generados.append(ruta_rel)
         return
 
     if modo == "overwrite" or forzar:
+        if dry_run:
+            generados.append(f"{ruta_rel} (se sobrescribiría)")
+            return
         _respaldar_antes_de_sobrescribir(ruta)
         _volcar_archivo(ruta, contenido)
         generados.append(f"{ruta_rel} (.bak generado)")
         return
 
     if modo == "merge":
+        if dry_run:
+            generados.append(f"{ruta_rel} (merge)")
+            return
         with open(ruta, encoding="utf-8") as f:
             actual = f.read()
         _volcar_archivo(ruta, _mergear_bloque(actual, contenido, ruta))
@@ -203,10 +216,16 @@ def _escribir_regla(
         return
 
     if _es_generado_ctxmap(ruta) and not _tiene_memoria_viva(ruta):
+        if dry_run:
+            generados.append(f"{ruta_rel} (se pondría al día)")
+            return
         with open(ruta, encoding="utf-8") as f:
             actual = f.read()
         _volcar_archivo(ruta, _mergear_bloque(actual, contenido, ruta))
         generados.append(f"{ruta_rel} (upgrade memoria viva)")
+        return
+    if dry_run:
+        generados.append(f"{ruta_rel} (se respeta: existe y no es nuestra)")
         return
     logger.debug("Regla existente, se respeta: %s", ruta_rel)
 
@@ -350,6 +369,7 @@ def adaptar_ecosistema(
     target_dir: str = ".",
     overwrite: bool = False,
     modo: str = "respect",
+    dry_run: bool = False,
 ) -> list[str]:
     """Genera/actualiza las reglas agénticas según el ecosistema detectado.
 
@@ -370,6 +390,9 @@ def adaptar_ecosistema(
               si el archivo no lo tiene; si ya lo tiene, reemplaza solo ese
               bloque (preserva las reglas del usuario).
             - 'overwrite': reemplaza el archivo completo.
+        dry_run (bool): Si True no escribe nada y devuelve la lista de lo que
+            **haría** (con el verbo en futuro). Permite anunciar el costo antes
+            de pedir ``--confirmar`` sin tocar el proyecto.
 
     Returns:
         list[str]: Rutas de los archivos generados/actualizados.
@@ -383,19 +406,19 @@ def adaptar_ecosistema(
     # 1. AGENTS.md contextual
     _escribir_regla(
         generados, target_dir, modo, "AGENTS.md",
-        _generar_agents_md(project_name, eco, fecha),
+        _generar_agents_md(project_name, eco, fecha), dry_run=dry_run,
     )
 
     # 2. Reglas por agente detectado (tabla declarativa de activación)
     for ruta_rel, contenido in _reglas_por_agente(project_name, eco, target_dir, fecha):
-        _escribir_regla(generados, target_dir, modo, ruta_rel, contenido)
+        _escribir_regla(generados, target_dir, modo, ruta_rel, contenido, dry_run=dry_run)
 
     # 3. Ecosistema .hermes/
-    _escribir_regla(generados, target_dir, modo, ".hermes/config.yaml", _generar_hermes_config(project_name, eco))
-    _escribir_regla(generados, target_dir, modo, ".hermes/workflows/dev-loop.md", _generar_workflow_dev_loop(project_name, eco))
-    _escribir_regla(generados, target_dir, modo, ".hermes/workflows/contextmap.yaml", _generar_hermes_workflow_yaml(project_name, eco))
-    _escribir_regla(generados, target_dir, modo, ".hermes/shields/pre-commit.md", _generar_shield_precommit(project_name, eco))
-    _escribir_regla(generados, target_dir, modo, ".hermes/triggers/post-commit.md", _generar_trigger_postcommit(project_name, eco))
+    _escribir_regla(generados, target_dir, modo, ".hermes/config.yaml", _generar_hermes_config(project_name, eco), dry_run=dry_run)
+    _escribir_regla(generados, target_dir, modo, ".hermes/workflows/dev-loop.md", _generar_workflow_dev_loop(project_name, eco), dry_run=dry_run)
+    _escribir_regla(generados, target_dir, modo, ".hermes/workflows/contextmap.yaml", _generar_hermes_workflow_yaml(project_name, eco), dry_run=dry_run)
+    _escribir_regla(generados, target_dir, modo, ".hermes/shields/pre-commit.md", _generar_shield_precommit(project_name, eco), dry_run=dry_run)
+    _escribir_regla(generados, target_dir, modo, ".hermes/triggers/post-commit.md", _generar_trigger_postcommit(project_name, eco), dry_run=dry_run)
 
     return generados
 
