@@ -250,3 +250,48 @@ def test_el_comando_acepta_namespace_y_dict(tmp_path, capsys) -> None:
     salida = capsys.readouterr().out
     assert "uno" in salida
     assert "1 pendiente(s)" in salida
+
+
+def test_la_plantilla_del_motor_no_es_un_pendiente(tmp_path) -> None:
+    """La salida del motor no es trabajo del proyecto.
+
+    `narrative_templates` escribe «Pendiente de contexto — …» cuando falta
+    información. Si el cruce la lee de vuelta, el proyecto aparece con
+    pendientes que nadie escribió (medido en `00_GOBERNANZA_IA`: sus dos únicos
+    «pendientes» eran esta plantilla).
+    """
+    vault = _vault(tmp_path)
+    _escribir(
+        os.path.join(vault, "5.0-BACKLOG", "5.1-Tareas.md"),
+        "## [ ] TODO: revisar el motor\n\n"
+        "- [ ] tarea de verdad\n\n"
+        "### ✅ 4. ¿Cómo se sabe que está LISTA? (criterios)\n"
+        "Pendiente de contexto — definir con el dueño qué valida que la tarea quedó hecha.\n"
+        "Pendiente de contexto — quién la trabajará.\n",
+    )
+    _escribir(
+        os.path.join(vault, "7.0-MANUAL", "Diario", "2026-11-26.md"),
+        "Pendiente de contexto — preguntar al dueño del proyecto para quién es.\n",
+    )
+
+    cruce = pn.cruzar_fuentes(str(tmp_path))
+    claves = {f["clave"]: f for f in cruce["fuentes"]}
+
+    assert claves["tareas"]["items"] == ["tarea de verdad"]
+    assert claves["tareas"]["total"] == 1
+    assert claves["diario"]["total"] == 0
+    assert cruce["total"] == 1
+
+
+def test_el_marcador_de_plantilla_sigue_siendo_el_del_motor() -> None:
+    """Si cambia el texto de la plantilla, este filtro tiene que enterarse."""
+    import os as _os
+
+    ruta = _os.path.join(
+        _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+        "core", "generators", "narrative_templates.py",
+    )
+    with open(ruta, encoding="utf-8") as f:
+        texto = f.read().lower()
+
+    assert pn.MARCADOR_PLANTILLA in texto

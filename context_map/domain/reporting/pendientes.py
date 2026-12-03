@@ -52,6 +52,12 @@ PENDIENTE_EN_PROSA = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 
+#: Texto que el propio motor escribe donde falta contexto (``narrative_templates``).
+#: Se lee de vuelta como pendiente del usuario si no se filtra: **la salida del
+#: motor no es trabajo pendiente**. Medido en ``00_GOBERNANZA_IA``: sus dos únicos
+#: «pendientes» eran esta plantilla, no tareas de nadie.
+MARCADOR_PLANTILLA = "pendiente de contexto"
+
 
 #: Estados de una tabla de backlog que significan «sigue abierto».
 ESTADO_ABIERTO = re.compile(
@@ -144,7 +150,14 @@ def _pendientes_de_texto(texto: str, limite: int) -> tuple[list[str], int]:
     """
     casillas, _ = _casillas(texto, limite=10_000)
     filas = _filas_abiertas(texto)
-    prosa = [m.group("texto").strip() for m in PENDIENTE_EN_PROSA.finditer(texto)]
+    # El filtro va sobre la LÍNEA, antes de recortar la palabra clave: la regex
+    # se come «Pendiente» y deja «de contexto — …», así que mirar el texto ya
+    # recortado nunca reconocería la plantilla del motor.
+    prosa = [
+        m.group("texto").strip()
+        for m in PENDIENTE_EN_PROSA.finditer(texto)
+        if not m.group(0).strip().lower().startswith(MARCADOR_PLANTILLA)
+    ]
 
     vistos: list[str] = []
     for item in [*casillas, *filas, *prosa]:

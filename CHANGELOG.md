@@ -9,6 +9,18 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ### Añadido
 
+### Corregido
+- **La plantilla del motor ya no se cuenta como pendiente del proyecto.**
+  `narrative_templates` escribe «Pendiente de contexto — …» donde falta
+  información; el cruce de `ctxmap pendientes` la leía de vuelta y el proyecto
+  aparecía con trabajo que nadie escribió (medido en `00_GOBERNANZA_IA`: sus dos
+  únicos «pendientes» eran esa plantilla, y quedaban como tarea abierta todos los
+  días).El filtro se aplica sobre la **línea** y no sobre el texto ya recortado:
+  la regex se come la palabra «Pendiente» y deja «de contexto — …», así que
+  mirar el recorte nunca la habría reconocido. Dos tests fijan la conducta y uno
+  vigila que el marcador siga siendo el que escribe `narrative_templates` (si
+  cambia la plantilla, el filtro tiene que enterarse).
+
 
 ## [2.17.0] — 2026-11-26
 
