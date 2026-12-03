@@ -232,6 +232,26 @@ def check_bitacora_sesion(report: DoctorReport, fix: bool = False, project_dir: 
     report.add(check)
 
 
+def _es_adapt_inocuo(entrada: dict) -> bool:
+    """Indica si una ejecución de ``adapt`` fue solo puesta al día de lo propio.
+
+    ``adapt --revisar`` no reescribe ``AGENTS.md`` ni ``CLAUDE.md``: mantiene los
+    archivos que generó ContextMap, respetando lo editado a mano. Medido en este
+    repo: los dos únicos avisos de permisos eran ``adapt --revisar`` lanzados por
+    un hook, y el motor los aceptaba con exit 0 —el chequeo contradecía al motor—.
+
+    Args:
+        entrada (dict): Entrada de la bitácora.
+
+    Returns:
+        bool: ``True`` si es ``adapt`` en un modo que el motor declara inocuo.
+    """
+    if entrada.get("comando") != "adapt":
+        return False
+    flags = [str(f) for f in (entrada.get("flags") or [])]
+    return any(modo in flags for modo in MODOS_INOCUOS_ADAPT)
+
+
 def check_permisos_explicitos(report: DoctorReport, fix: bool = False, project_dir: str = ".") -> None:
     """Verifica que nada se ejecutara sin autorización del dueño.
 
@@ -239,6 +259,11 @@ def check_permisos_explicitos(report: DoctorReport, fix: bool = False, project_d
     (no reparar archivos sin permiso) y ``REG-PUB-003`` (no publicar sin
     permiso). La bitácora anota ``autorizado`` en ``adapt``, en ``doctor --fix``
     y en ``push``; una entrada con ``autorizado: false`` es la huella del atajo.
+
+    Solo se juzga la ventana reciente (``VENTANA_PERMISO_DIAS``): una ejecución
+    de hace meses no se puede reparar, y un aviso que nunca se apaga se aprende
+    a ignorar. Lo que queda fuera de la ventana **se declara** en el mensaje en
+    vez de callarse.
 
     Args:
         report (DoctorReport): Informe donde se anota el resultado.
@@ -253,15 +278,27 @@ def check_permisos_explicitos(report: DoctorReport, fix: bool = False, project_d
             e.get("comando") in COMANDOS_CON_PERMISO
             or (e.get("comando") == "doctor" and "fix" in (e.get("flags") or []))
         )
+        and not _es_adapt_inocuo(e)
     ]
+    viejas = [e for e in sensibles if not _dentro_de_la_ventana(e.get("ts", ""), VENTANA_PERMISO_DIAS)]
+    sensibles = [e for e in sensibles if e not in viejas]
     # Una tarea que se detuvo sin `--confirmar` no ejecutó nada: la puerta hizo su
     # trabajo. Contarla como falta sería castigar al que obedeció.
     sin_permiso = [e for e in sensibles if e.get("exit") != CODIGO_RECHAZO]
     detenidas = len(sensibles) - len(sin_permiso)
 
+    fuera = (
+        f" {len(viejas)} ejecución(es) anterior(es) a la ventana de "
+        f"{VENTANA_PERMISO_DIAS} días no se juzgan aquí."
+        if viejas
+        else ""
+    )
+
     if not sin_permiso:
         check.status = "OK"
-        check.message = "Ninguna ejecución sensible sin autorización registrada."
+        check.message = (
+            "Ninguna ejecución sensible sin autorización registrada." + fuera
+        )
         if detenidas:
             check.message += (
                 f" {detenidas} tarea(s) cara(s) se detuvieron sin `--confirmar` "
@@ -275,8 +312,10 @@ def check_permisos_explicitos(report: DoctorReport, fix: bool = False, project_d
     )
     check.status = "WARN"
     check.message = (
-        f"{len(sin_permiso)} ejecución(es) sensible(s) sin `--confirmar`: {detalle}. "
+        f"{len(sin_permiso)} ejecución(es) sensible(s) sin `--confirmar` en los "
+        f"últimos {VENTANA_PERMISO_DIAS} días: {detalle}. "
         "Pide permiso al dueño antes de repetirlo (REG-EJE-004, REG-SAL-003, REG-PUB-003)."
+        + fuera
     )
     report.add(check)
 
@@ -846,6 +885,17 @@ COMANDOS_MEMORIA = ("personal",)
 
 #: Días hacia atrás que se consideran «esta sesión de trabajo».
 VENTANA_MEMORIA_DIAS = 7
+
+#: Días que una ejecución sensible sin permiso sigue a la vista. Más allá no se
+#: juzga: no se puede reparar hacia atrás y un aviso perpetuo se aprende a
+#: ignorar (misma razón que ``VENTANA_MEMORIA_DIAS``). Se declara, no se calla.
+VENTANA_PERMISO_DIAS = 7
+
+#: Modos de ``adapt`` que el propio motor declara inocuos. ``--revisar`` solo pone
+#: al día los archivos que generó ContextMap (idempotente, respeta lo editado a
+#: mano y no toca ``AGENTS.md`` ni ``.hermes/``); pedir permiso por eso sería
+#: contradecir lo que dice la ayuda del comando.
+MODOS_INOCUOS_ADAPT = ("revisar",)
 
 
 def _dentro_de_la_ventana(ts: str, dias: int = VENTANA_MEMORIA_DIAS) -> bool:

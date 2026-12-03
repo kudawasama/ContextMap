@@ -236,6 +236,61 @@ def test_una_tarea_detenida_no_es_una_falta(tmp_path):
     assert "se detuvieron sin `--confirmar`" in mensaje
 
 
+def test_adapt_revisar_no_pide_permiso(tmp_path):
+    """`adapt --revisar` solo pone al día lo que generó el motor.
+
+    No toca `AGENTS.md` ni `CLAUDE.md`: pedir permiso por eso contradiría la
+    ayuda del propio comando (medido: los dos avisos reales del repo eran esto).
+    """
+    _bitacora(tmp_path, [
+        {"ts": PASADO, "comando": "adapt", "exit": 0, "flags": ["revisar"], "autorizado": False},
+    ])
+    estado, mensaje = _estado(sesion.check_permisos_explicitos, tmp_path)
+    assert estado == "OK"
+    assert "Ninguna ejecución sensible" in mensaje
+
+
+def test_adapt_que_reescribe_si_pide_permiso(tmp_path):
+    """La excepción es el modo, no el comando: escribir agentes sí pide permiso."""
+    _bitacora(tmp_path, [
+        {"ts": PASADO, "comando": "adapt", "exit": 0, "flags": ["overwrite"], "autorizado": False},
+    ])
+    estado, mensaje = _estado(sesion.check_permisos_explicitos, tmp_path)
+    assert estado == "WARN"
+    assert "REG-EJE-004" in mensaje
+
+
+def test_una_ejecucion_vieja_no_se_juzga_pero_se_declara(tmp_path):
+    """Un aviso que nunca se apaga se aprende a ignorar.
+
+    Lo que no se puede reparar hacia atrás no se juzga, pero tampoco se calla:
+    el mensaje dice cuántas quedaron fuera de la ventana.
+    """
+    vieja = (datetime.now() - timedelta(days=40)).strftime("%Y-%m-%dT%H:%M:%S")
+    _bitacora(tmp_path, [
+        {"ts": vieja, "comando": "adapt", "exit": 0, "autorizado": False},
+    ])
+    estado, mensaje = _estado(sesion.check_permisos_explicitos, tmp_path)
+    assert estado == "OK"
+    assert "no se juzgan aquí" in mensaje
+
+
+def test_la_ventana_no_tapa_lo_reciente(tmp_path):
+    """La ventana acota el pasado, no perdona lo de esta semana."""
+    hace_dos = (datetime.now() - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S")
+    _bitacora(tmp_path, [
+        {"ts": hace_dos, "comando": "push", "exit": 0, "autorizado": False},
+    ])
+    estado, mensaje = _estado(sesion.check_permisos_explicitos, tmp_path)
+    assert estado == "WARN"
+    assert "últimos 7 días" in mensaje
+
+
+def test_la_ventana_de_permisos_es_declarada_y_no_oculta():
+    """El número va escrito: un umbral escondido no se puede discutir."""
+    assert sesion.VENTANA_PERMISO_DIAS == 7
+
+
 # ── tag_con_puerta_verde: PUB-002 ─────────────────────────────────────────
 
 def test_sin_git_no_juzga_tags(tmp_path):

@@ -10,6 +10,14 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 ### Añadido
 
 ### Corregido
+- **El aviso de permisos caduca, y su excepción es el modo.** `permisos_explicitos`
+  leía toda la bitácora: dos `adapt` de una sesión anterior mantenían la puerta
+  estricta en rojo para siempre. Ahora juzga los últimos `VENTANA_PERMISO_DIAS = 7`
+  días y declara en el mensaje cuántas ejecuciones quedaron fuera. Además los dos
+  avisos reales del repo eran `adapt --revisar` —el modo idempotente que solo
+  mantiene los archivos generados y no toca `AGENTS.md` ni `.hermes/`, que el motor
+  aceptaba con exit 0 mientras el chequeo reprobaba—: la excepción se mide por
+  **flags** y un `adapt --overwrite`/`--merge` sigue pidiendo permiso.
 - **La plantilla del motor ya no se cuenta como pendiente del proyecto.**
   `narrative_templates` escribe «Pendiente de contexto — …» donde falta
   información; el cruce de `ctxmap pendientes` la leía de vuelta y el proyecto

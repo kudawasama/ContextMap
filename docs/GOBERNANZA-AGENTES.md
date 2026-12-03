@@ -586,3 +586,18 @@ siguiente ejecución. Ahora las entradas de `doctor` guardan **`fallos`** (núme
 de chequeos en FAIL) y el veredicto mira ese número: si existe, `exit != 0` con
 cero fallos es un aviso, no un rojo. Las entradas viejas, sin el campo, conservan
 la lectura antigua.
+
+### 13.5 Un permiso tiene ventana, y su excepción es el modo
+
+`permisos_explicitos` leía **toda** la bitácora, así que dos `adapt` de una sesión
+anterior dejaban la puerta estricta en rojo para siempre — y un aviso perpetuo se
+aprende a ignorar. Ahora juzga la ventana reciente (`VENTANA_PERMISO_DIAS = 7`,
+declarada y fijada en test) y **dice en voz alta** cuántas ejecuciones quedaron
+fuera: lo viejo no se juzga, pero tampoco se calla.
+
+La otra mitad del aviso era un falso positivo: los dos `adapt` eran
+`adapt --revisar`, que solo pone al día los archivos que generó ContextMap
+(idempotente, respeta lo editado a mano y no toca `AGENTS.md` ni `.hermes/`). El
+motor los aceptaba con exit 0 mientras el chequeo los reprobaba. La excepción se
+mide por **flags** (`MODOS_INOCUOS_ADAPT`), no por nombre de comando: un `adapt`
+con `--overwrite` o `--merge` sigue pidiendo permiso.
