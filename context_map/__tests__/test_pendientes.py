@@ -295,3 +295,42 @@ def test_el_marcador_de_plantilla_sigue_siendo_el_del_motor() -> None:
         texto = f.read().lower()
 
     assert pn.MARCADOR_PLANTILLA in texto
+
+
+def test_un_item_tachado_no_es_un_pendiente(tmp_path) -> None:
+    """Un pendiente aparcado y tachado no se cuenta todos los días.
+
+    Medido en este repo: `- [ ] ~~**G4 · Captura móvil real**~~ → ❌ APARCADO por
+    decisión del usuario` aparecía como el único pendiente abierto. La casilla
+    vacía dice que nadie la marcó; el tachado dice que el dueño decidió no
+    hacerlo. Contarlo es leer la memoria como si fuera trabajo.
+    """
+    vault = _vault(tmp_path)
+    _escribir(
+        os.path.join(vault, "7.0-MANUAL", "BACKLOG.md"),
+        "- [ ] ~~**G4 · Captura móvil real**~~ → ❌ **APARCADO por decisión del usuario\n"
+        "  (2026-10-07)**: se revisará cuando aparezca el dolor.\n"
+        "- [ ] tarea de verdad\n",
+    )
+
+    cruce = pn.cruzar_fuentes(str(tmp_path))
+
+    claves = {f["clave"]: f for f in cruce["fuentes"]}
+    assert claves["backlog"]["items"] == ["tarea de verdad"]
+    assert claves["backlog"]["total"] == 1
+    assert cruce["total"] == 1
+
+
+def test_tachar_una_palabra_no_cierra_el_item(tmp_path) -> None:
+    """El tachado se juzga al principio: `- [ ] revisar ~~esto~~` sigue abierto."""
+    vault = _vault(tmp_path)
+    _escribir(
+        os.path.join(vault, "7.0-MANUAL", "BACKLOG.md"),
+        "- [ ] revisar ~~el endpoint viejo~~ antes del release\n",
+    )
+
+    cruce = pn.cruzar_fuentes(str(tmp_path))
+
+    claves = {f["clave"]: f for f in cruce["fuentes"]}
+    assert claves["backlog"]["items"] == ["revisar ~~el endpoint viejo~~ antes del release"]
+    assert cruce["total"] == 1

@@ -29,6 +29,7 @@ SECCIONES_NO_IDENTIDAD: set[str] = {
     "puesta en marcha", "quickstart", "inicio rápido", "inicio rapido",
     "ejecución", "ejecucion", "cómo usar", "como usar",
     "cómo se usa", "como se usa",
+    "cómo se instala", "como se instala", "instalación rápida", "instalacion rapida",
 }
 
 
@@ -156,6 +157,26 @@ def _extract_project_purpose(cwd: str) -> str:
     return parrafos[0] if parrafos else ""
 
 
+#: Etiqueta HTML suelta (``<div align="center">``, ``</div>``, ``<br/>``…).
+ETIQUETA_HTML = re.compile(r"^</?[a-zA-Z][\w:-]*(?:\s[^>]*)?/?>$")
+
+
+def _es_etiqueta_html(stripped: str) -> bool:
+    """True si la línea es una etiqueta HTML y no prosa del proyecto.
+
+    Un README moderno abre con ``<div align="center">`` para centrar el hero. Esa
+    línea no dice nada del proyecto y, sin filtrarla, encabezaba el propósito del
+    brief: `**ContextMap**: <div align="center">`.
+
+    Args:
+        stripped (str): Línea sin espacios alrededor.
+
+    Returns:
+        bool: True si la línea es solo una etiqueta de apertura/cierre.
+    """
+    return bool(ETIQUETA_HTML.match(stripped))
+
+
 def _es_linea_ruido_markdown(stripped: str) -> bool:
     """True si la línea es ruido estructural de Markdown (tabla, TOC, bloque de código).
 
@@ -171,6 +192,19 @@ def _es_linea_ruido_markdown(stripped: str) -> bool:
         or stripped.startswith("* [")
         or stripped.startswith("```")
     )
+
+
+def _limpiar_titular(linea: str) -> str:
+    """Normaliza un titular: sin almohadillas, sin énfasis y en una línea.
+
+    Args:
+        linea (str): Titular crudo del README (``### *Que tu IA no olvide…*``).
+
+    Returns:
+        str: El titular en texto plano.
+    """
+    texto = _limpiar_markdown_linea(linea.lstrip("#").strip())
+    return texto.replace("*", "").strip()
 
 
 def _limpiar_markdown_linea(linea: str) -> str:
@@ -230,7 +264,7 @@ def _clasificar_linea_biblia(stripped: str) -> str:
         return "titulo"
     if _es_linea_separadora_biblia(stripped):
         return "separador"
-    if _es_linea_ruido_markdown(stripped):
+    if _es_linea_ruido_markdown(stripped) or _es_etiqueta_html(stripped):
         return "ruido"
     return "contenido"
 
@@ -343,8 +377,17 @@ def _extract_proposito_biblia(cwd: str, max_secciones: int = 3, max_caracteres: 
     parrafos: list[str] = []
     secciones_capturadas = 0
     en_seccion_contenido = False
+    en_codigo = False
+    titulos_vistos = 0
 
     for line in lines:
+        # Un bloque de código no es prosa: los diagramas ASCII del README se
+        # colaban en el propósito del brief, línea a línea y palabra a palabra.
+        if line.strip().startswith(("```", "~~~")):
+            en_codigo = not en_codigo
+            continue
+        if en_codigo:
+            continue
         tipo = _clasificar_linea_biblia(line.strip())
 
         if tipo == "seccion":
@@ -367,7 +410,16 @@ def _extract_proposito_biblia(cwd: str, max_secciones: int = 3, max_caracteres: 
                 break
             continue
 
-        # vacia, badge, comentario, separador, ruido, titulo: se ignoran
+        if tipo == "titulo":
+            # El primer `# ` es el nombre del proyecto; un segundo `# ` es el
+            # titular del hero («La memoria permanente para tus asistentes») y es
+            # la mejor frase de identidad que suele tener un README.
+            titulos_vistos += 1
+            if titulos_vistos > 1 and not tagline:
+                tagline = _limpiar_titular(line.strip().lstrip("#").strip())
+            continue
+
+        # vacia, badge, comentario, separador, ruido: se ignoran
         continue
 
     partes = [p for p in [tagline] + parrafos if p]

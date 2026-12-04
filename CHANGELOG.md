@@ -7,6 +7,8 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+## [2.17.1] - 2026-12-04
+
 ### Añadido
 - **`adapt` es una puerta, no una sugerencia.** La norma ya pedía confirmación
   para reescribir `AGENTS.md`/`CLAUDE.md`, pero el motor solo lo anotaba en la
@@ -17,6 +19,21 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
   queda libre: solo mantiene lo generado y es el modo de los hooks.
 
 ### Corregido
+- **Un pendiente aparcado y tachado no se cuenta como trabajo.** El cruce leía
+  `- [ ] ~~**G4 · Captura móvil real**~~ → ❌ APARCADO por decisión del usuario`
+  como el único pendiente abierto del proyecto, todos los días: la casilla vacía
+  dice que nadie la marcó, pero el tachado dice que el dueño decidió no hacerlo.
+  El tachado se juzga al **principio** del texto, así que `- [ ] revisar ~~el
+  endpoint viejo~~` sigue abierto (hay test). Medido aquí: de 1 pendiente a 0.
+- **El brief deja de traer el HTML y el diagrama del README, y de repetir el
+  mismo riesgo cinco veces.** La identidad se extraía copiando líneas: el
+  `<div align="center">` del hero encabezaba la sección (`**ContextMap**: <div
+  align="center">`) y el diagrama ASCII entraba palabra por palabra. El propósito
+  ahora salta los bloques de código, descarta las etiquetas HTML y usa el segundo
+  `# ` del README como titular. En los riesgos, cinco archivos distintos con el
+  mismo diagnóstico ocupaban las cinco líneas del brief: se agrupan por familia
+  (`Archivos de alta complejidad · 12 zona(s)`) y los títulos largos se cortan
+  en frontera de palabra, no a mitad (`…standardize.py, con`).
 - **El aviso de permisos caduca, y su excepción es el modo.** `permisos_explicitos`
   leía toda la bitácora: dos `adapt` de una sesión anterior mantenían la puerta
   estricta en rojo para siempre. Ahora juzga los últimos `VENTANA_PERMISO_DIAS = 7`

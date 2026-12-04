@@ -59,6 +59,14 @@ PENDIENTE_EN_PROSA = re.compile(
 MARCADOR_PLANTILLA = "pendiente de contexto"
 
 
+#: Un ítem **tachado** no es trabajo abierto: la casilla vacía dice que nadie la
+#: marcó, pero el tachado dice que el dueño decidió no hacerlo. Sin esto, un
+#: pendiente aparcado se cuenta todos los días (medido aquí: `- [ ] ~~**G4 ·
+#: Captura móvil real**~~ → ❌ APARCADO por decisión del usuario`). El tachado se
+#: juzga al **principio** del texto: tachar una palabra suelta dentro del ítem no
+#: lo cierra.
+TACHADO = re.compile(r"^~~")
+
 #: Estados de una tabla de backlog que significan «sigue abierto».
 ESTADO_ABIERTO = re.compile(
     r"^\W*(abiert[oa]|pendiente|en curso|en progreso|por hacer|todo)\W*$", re.IGNORECASE
@@ -105,7 +113,11 @@ def _casillas(texto: str, limite: int) -> tuple[list[str], int]:
     Returns:
         Tuple[List[str], int]: Textos hasta ``limite`` y el total encontrado.
     """
-    encontrados = [m.group("texto").strip() for m in CASILLA_ABIERTA.finditer(texto)]
+    encontrados = [
+        m.group("texto").strip()
+        for m in CASILLA_ABIERTA.finditer(texto)
+        if not TACHADO.match(m.group("texto"))
+    ]
     return encontrados[:limite], len(encontrados)
 
 

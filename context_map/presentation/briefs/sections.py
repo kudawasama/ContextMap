@@ -116,8 +116,48 @@ def aviso_frescura(frescura: str) -> str:
     return f"## Estado del Contexto\n\n⚠️ **{frescura}**\n"
 
 
+#: Cuántos riesgos distintos caben en el brief (el resto vive en el vault).
+LIMITE_RIESGOS = 5
+
+#: Longitud máxima de un título y de su resumen.
+MAX_TITULO_RIESGO = 80
+MAX_RESUMEN_RIESGO = 120
+
+
+def _recortar_por_palabra(texto: str, limite: int) -> str:
+    """Recorta sin partir palabras: ``…standardize.py, con`` no dice nada.
+
+    Args:
+        texto (str): Texto a recortar.
+        limite (int): Longitud máxima.
+
+    Returns:
+        str: El texto, o su corte en frontera de palabra con ``…``.
+    """
+    if len(texto) <= limite:
+        return texto
+    corte = texto[:limite].rsplit(" ", 1)[0].rstrip(" ,;:.-")
+    return f"{corte}…" if corte else f"{texto[:limite]}…"
+
+
+def _familia_de_riesgo(titulo: str) -> str:
+    """Clase del riesgo: lo que va antes de los dos puntos.
+
+    Los riesgos automáticos se llaman ``Archivos de alta complejidad: <archivo>``.
+    Sin agrupar, cinco archivos distintos ocupan las cinco líneas del brief con el
+    mismo diagnóstico y el lector no ve un problema: ve ruido repetido.
+
+    Args:
+        titulo (str): Título del riesgo.
+
+    Returns:
+        str: La familia, o el título completo si no tiene prefijo.
+    """
+    return titulo.split(":", 1)[0].strip() if ":" in titulo else titulo.strip()
+
+
 def riesgos_criticos(nodes: list[Node]) -> str:
-    """Sección de riesgos identificados."""
+    """Sección de riesgos identificados, agrupados por familia."""
     from context_map.presentation.vault.consolidated.secciones_riesgos import (
         _es_riesgo_real,
     )
@@ -127,14 +167,21 @@ def riesgos_criticos(nodes: list[Node]) -> str:
     if not riesgos:
         return "## Riesgos Críticos\n\nNo hay riesgos identificados. ✅"
 
+    familias: dict[str, list[Node]] = {}
+    for riesgo in riesgos:
+        familias.setdefault(_familia_de_riesgo(riesgo.title), []).append(riesgo)
+
     lines = ["## Riesgos Críticos\n"]
-    for r in riesgos[:5]:
-        titulo = r.title[:80].strip()
-        lines.append(f"- ⚠️ **{titulo}**")
-        if r.summary:
-            resumen = r.summary.strip()
-            if resumen != titulo and not resumen.startswith(titulo[:60]):
-                lines.append(f"  {resumen[:120]}")
+    for familia, grupo in list(familias.items())[:LIMITE_RIESGOS]:
+        if len(grupo) == 1:
+            titulo = _recortar_por_palabra(grupo[0].title.strip(), MAX_TITULO_RIESGO)
+            lines.append(f"- ⚠️ **{titulo}**")
+        else:
+            clase = _recortar_por_palabra(familia, MAX_TITULO_RIESGO)
+            lines.append(f"- ⚠️ **{clase}** · {len(grupo)} zona(s)")
+        resumen = (grupo[0].summary or "").strip()
+        if resumen and resumen != familia and not resumen.startswith(familia[:60]):
+            lines.append(f"  {_recortar_por_palabra(resumen, MAX_RESUMEN_RIESGO)}")
     return "\n".join(lines)
 
 
